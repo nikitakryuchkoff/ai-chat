@@ -109,8 +109,6 @@ export class TextStreamGenerator {
   private content = '';
   private position = 0;
   private intervalId: number | null = null;
-  private buffer = '';
-  private lastFlush = 0;
   private config: StreamingConfig;
   private onChunk: (chunk: string) => void;
   private onComplete: () => void;
@@ -128,32 +126,20 @@ export class TextStreamGenerator {
   start(): void {
     this.content = generateFullContent(this.config.targetWordCount);
     this.position = 0;
-    this.buffer = '';
-    this.lastFlush = performance.now();
 
-    const chunkSize = Math.ceil(this.config.wordsPerChunk * 6);
+    const chunkSize = this.config.wordsPerChunk * 7;
     
     this.intervalId = window.setInterval(() => {
       if (this.position >= this.content.length) {
         this.stop();
-        if (this.buffer) {
-          this.onChunk(this.buffer);
-          this.buffer = '';
-        }
         this.onComplete();
         return;
       }
 
       const end = Math.min(this.position + chunkSize, this.content.length);
-      this.buffer += this.content.slice(this.position, end);
+      const chunk = this.content.slice(this.position, end);
       this.position = end;
-      
-      const now = performance.now();
-      if (now - this.lastFlush >= 16 || this.buffer.length > 500) {
-        this.onChunk(this.buffer);
-        this.buffer = '';
-        this.lastFlush = now;
-      }
+      this.onChunk(chunk);
     }, this.config.chunkInterval);
   }
 
@@ -166,7 +152,7 @@ export class TextStreamGenerator {
 }
 
 export const defaultStreamingConfig: StreamingConfig = {
-  chunkInterval: 15,
+  chunkInterval: 30,
   targetWordCount: 10000,
-  wordsPerChunk: 5,
+  wordsPerChunk: 8,
 };

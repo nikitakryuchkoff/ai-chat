@@ -14,6 +14,7 @@ const InputArea = memo(() => {
   const [stats, setStats] = useState({ words: 0, time: 0 });
   const startTimeRef = useRef(0);
   const statsIntervalRef = useRef<number | null>(null);
+  const wordCountRef = useRef(0);
 
   const handleSend = useCallback(() => {
     if (!input.trim() || isGenerating) return;
@@ -28,26 +29,43 @@ const InputArea = memo(() => {
     setGenerating(true);
     setAutoScroll(true);
     setStats({ words: 0, time: 0 });
+    wordCountRef.current = 0;
     startTimeRef.current = performance.now();
     
     const messageId = addMessage({ role: 'assistant', content: '', isStreaming: true });
     currentMessageIdRef.current = messageId;
     
     statsIntervalRef.current = window.setInterval(() => {
-      setStats((prev) => ({ ...prev, time: Math.round((performance.now() - startTimeRef.current) / 1000) }));
-    }, 1000);
+      setStats({
+        words: wordCountRef.current,
+        time: Math.round((performance.now() - startTimeRef.current) / 1000)
+      });
+    }, 500);
     
     generatorRef.current = new TextStreamGenerator(
       defaultStreamingConfig,
       (chunk) => {
         appendToMessage(messageId, chunk);
-        setStats((prev) => ({ ...prev, words: prev.words + chunk.split(/\s+/).filter(Boolean).length }));
+        let count = 0;
+        let inWord = false;
+        for (let i = 0; i < chunk.length; i++) {
+          const c = chunk[i];
+          if (c !== ' ' && c !== '\n' && c !== '\t') {
+            if (!inWord) { count++; inWord = true; }
+          } else {
+            inWord = false;
+          }
+        }
+        wordCountRef.current += count;
       },
       () => {
         setMessageStreaming(messageId, false);
         setGenerating(false);
         currentMessageIdRef.current = null;
-        if (statsIntervalRef.current) clearInterval(statsIntervalRef.current);
+        if (statsIntervalRef.current) {
+          clearInterval(statsIntervalRef.current);
+          setStats({ words: wordCountRef.current, time: Math.round((performance.now() - startTimeRef.current) / 1000) });
+        }
       }
     );
     
@@ -138,7 +156,7 @@ const InputArea = memo(() => {
       
       <div className="mt-2 flex items-center justify-between px-2 text-xs text-[var(--text-secondary)]">
         <span>Press Enter to send, Shift+Enter for new line</span>
-        <span>Target: 10,000 words • Chunk interval: 15ms</span>
+        <span>Target: 10,000 words • Optimized streaming</span>
       </div>
     </div>
   );

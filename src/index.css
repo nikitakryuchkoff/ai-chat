@@ -34,7 +34,11 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
 
-.markdown-content { line-height: 1.7; word-break: break-word; }
+.markdown-content {
+  line-height: 1.7;
+  word-break: break-word;
+  contain: content;
+}
 .markdown-content p { margin: 0 0 1em 0; }
 .markdown-content p:last-child { margin-bottom: 0; }
 .markdown-content strong { font-weight: 700; color: var(--text-primary); }
@@ -56,6 +60,7 @@ body {
   overflow-x: auto;
   margin: 1em 0;
   border: 1px solid var(--border);
+  contain: content;
 }
 
 .markdown-content pre code {
@@ -106,3 +111,8 @@ body {
 .loading-dot { animation: pulse 1.4s ease-in-out infinite; }
 .loading-dot:nth-child(2) { animation-delay: 0.2s; }
 .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-cursor::after { animation: none; }
+  .loading-dot { animation: none; opacity: 1; }
+}

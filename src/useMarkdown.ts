@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import MarkdownWorker from './markdown.worker?worker';
 
 class LRUCache<K, V> {
@@ -29,7 +29,7 @@ class LRUCache<K, V> {
   }
 }
 
-const markdownCache = new LRUCache<string, string>(500);
+const markdownCache = new LRUCache<string, string>(200);
 let sharedWorker: Worker | null = null;
 const pendingRequests = new Map<string, (html: string) => void>();
 
@@ -52,68 +52,30 @@ function getCacheKey(content: string): string {
   return len < 100 ? content : `${len}:${content.slice(0, 50)}:${content.slice(-50)}`;
 }
 
-async function parseMarkdownInWorker(content: string): Promise<string> {
-  const cacheKey = getCacheKey(content);
-  const cached = markdownCache.get(cacheKey);
-  if (cached) return cached;
-
-  return new Promise((resolve) => {
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    pendingRequests.set(id, (html) => {
-      markdownCache.set(cacheKey, html);
-      resolve(html);
-    });
-    getWorker().postMessage({ type: 'parse', id, content });
-  });
-}
-
-function parseInlineMarkdown(content: string): string {
-  return content
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/__(.+?)__/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/_(.+?)_/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\n/g, '<br>');
-}
-
-export function useMarkdown(content: string, isStreaming = false) {
+export function useMarkdown(content: string, _isStreaming = false) {
   const [html, setHtml] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const lastContentRef = useRef('');
-  const debounceRef = useRef<number | null>(null);
-
-  const parseContent = useCallback(async (text: string) => {
-    if (isStreaming) {
-      setHtml(parseInlineMarkdown(text));
-    } else {
-      setIsLoading(true);
-      try {
-        setHtml(await parseMarkdownInWorker(text));
-      } finally {
-        setIsLoading(false);
-      }
-    }
-  }, [isStreaming]);
 
   useEffect(() => {
-    if (content === lastContentRef.current) return;
+    if (!content || content === lastContentRef.current) return;
     lastContentRef.current = content;
 
-    if (isStreaming) {
-      if (debounceRef.current) cancelAnimationFrame(debounceRef.current);
-      debounceRef.current = requestAnimationFrame(() => parseContent(content));
-    } else {
-      parseContent(content);
+    const cacheKey = getCacheKey(content);
+    const cached = markdownCache.get(cacheKey);
+    
+    if (cached) {
+      setHtml(cached);
+      return;
     }
 
-    return () => {
-      if (debounceRef.current) cancelAnimationFrame(debounceRef.current);
-    };
-  }, [content, isStreaming, parseContent]);
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    pendingRequests.set(id, (result) => {
+      markdownCache.set(cacheKey, result);
+      setHtml(result);
+    });
+    
+    getWorker().postMessage({ type: 'parse', id, content });
+  }, [content]);
 
-  return { html, isLoading };
+  return { html, isLoading: false };
 }
