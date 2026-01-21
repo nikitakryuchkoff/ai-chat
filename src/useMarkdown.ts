@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
-import MarkdownWorker from './markdown.worker?worker';
+import { useEffect, useState, useRef } from "react";
+import MarkdownWorker from "./markdown.worker?worker";
 
 class LRUCache<K, V> {
   private cache = new Map<K, V>();
@@ -38,7 +38,7 @@ function getWorker(): Worker {
     sharedWorker = new MarkdownWorker();
     sharedWorker.onmessage = (e: MessageEvent) => {
       const { type, id, html } = e.data;
-      if (type === 'result') {
+      if (type === "result") {
         pendingRequests.get(id)?.(html);
         pendingRequests.delete(id);
       }
@@ -49,12 +49,14 @@ function getWorker(): Worker {
 
 function getCacheKey(content: string): string {
   const len = content.length;
-  return len < 100 ? content : `${len}:${content.slice(0, 50)}:${content.slice(-50)}`;
+  return len < 100
+    ? content
+    : `${len}:${content.slice(0, 50)}:${content.slice(-50)}`;
 }
 
-export function useMarkdown(content: string, _isStreaming = false) {
-  const [html, setHtml] = useState('');
-  const lastContentRef = useRef('');
+export function useMarkdown(content: string) {
+  const [html, setHtml] = useState("");
+  const lastContentRef = useRef("");
 
   useEffect(() => {
     if (!content || content === lastContentRef.current) return;
@@ -62,7 +64,7 @@ export function useMarkdown(content: string, _isStreaming = false) {
 
     const cacheKey = getCacheKey(content);
     const cached = markdownCache.get(cacheKey);
-    
+
     if (cached) {
       setHtml(cached);
       return;
@@ -73,8 +75,8 @@ export function useMarkdown(content: string, _isStreaming = false) {
       markdownCache.set(cacheKey, result);
       setHtml(result);
     });
-    
-    getWorker().postMessage({ type: 'parse', id, content });
+
+    getWorker().postMessage({ type: "parse", id, content });
   }, [content]);
 
   return { html, isLoading: false };
